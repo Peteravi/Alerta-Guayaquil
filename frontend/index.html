@@ -1,0 +1,230 @@
+﻿<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Guayaquil Alerta · Mapa ciudadano</title>
+    <meta name="theme-color" content="#454193" />
+    <link rel="stylesheet" href="vendor/bootstrap.min.css" />
+    <link rel="stylesheet" href="vendor/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="vendor/leaflet.css" />
+    <link rel="stylesheet" href="vendor/MarkerCluster.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body>
+    <header>
+      <div class="brand">
+        <span><i class="bi bi-water"></i></span>Guayaquil <b>Alerta</b>
+      </div>
+      <button
+        id="bell"
+        class="btn"
+        aria-label="Notificaciones"
+        title="Notificaciones"
+      >
+        <i class="bi bi-bell"></i>
+      </button>
+      <button id="theme" class="btn" aria-label="Cambiar tema">
+        <i class="bi bi-moon-stars"></i></button
+      ><a href="tel:911"
+        ><i class="bi bi-telephone-fill"></i> <span>Emergencias</span> 911</a
+      >
+    </header>
+    <main>
+      <aside id="panel">
+        <div class="intro">
+          <small><i class="bi bi-geo-alt-fill"></i> GUAYAQUIL · ECUADOR</small>
+          <h1>Mapa ciudadano</h1>
+          <div id="status" role="status">Conectando…</div>
+        </div>
+        <form id="lookup" class="input-group">
+          <input
+            type="search"
+            id="search"
+            aria-label="Buscar dirección, calle, cruce o sector"
+            autocomplete="off"
+            maxlength="120"
+            aria-controls="results"
+            enterkeyhint="search"
+            class="form-control"
+            placeholder="Dirección, calle o cruce"
+          /><button class="btn" aria-label="Buscar">
+            <i class="bi bi-search"></i>
+          </button>
+        </form>
+        <div id="searchHelp">
+          Prueba «9 de Octubre y Boyacá» o «10 de Agosto 213».
+        </div>
+        <div
+          id="results"
+          role="region"
+          aria-label="Resultados de búsqueda"
+          aria-live="polite"
+        ></div>
+        <div id="source">
+          Calles ©
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener"
+            >OpenStreetMap</a
+          >
+          · <a href="streets.bin" download>Datos ODbL</a>
+        </div>
+        <div class="heading">
+          Categorías <button class="btn btn-sm" id="all">Ver todas</button>
+        </div>
+        <div id="filters"></div>
+        <div class="heading">
+          Reportes recientes <span id="total" class="badge rounded-pill"></span>
+        </div>
+        <section id="feed"></section>
+        <button class="btn w-100" id="openHeat">
+          <i class="bi bi-layers"></i> Mapa de calor histórico
+        </button>
+        <details id="archive">
+          <summary>Historial de anegamientos</summary>
+          <p>
+            Estos registros describen episodios pasados. No indican el estado
+            actual de las vías.
+          </p>
+          <div id="past" aria-live="polite"></div>
+        </details>
+        <footer>
+          <i class="bi bi-info-circle"></i> Avisos ciudadanos sin verificación
+          oficial. No cruces calles inundadas.
+        </footer>
+      </aside>
+      <section id="canvas">
+        <div id="map" aria-label="Mapa de reportes"></div>
+        <button class="btn" id="mapSearch" aria-label="Buscar dirección">
+          <i class="bi bi-search"></i>
+        </button>
+        <div id="hint" role="status">Toca el mapa para elegir un punto</div>
+        <button
+          class="btn"
+          id="gps"
+          aria-label="Mi ubicación"
+          title="Mi ubicación"
+        >
+          <i class="bi bi-crosshair"></i>
+        </button>
+        <div class="actions">
+          <button id="toggle" class="btn">
+            <i class="bi bi-list-ul"></i> Reportes</button
+          ><button id="report" class="btn">
+            <i class="bi bi-plus-circle-fill"></i> Crear reporte
+          </button>
+        </div>
+      </section>
+    </main>
+    <dialog id="heat" aria-labelledby="heatTitle">
+      <div class="d-flex justify-content-between align-items-center">
+        <h2 id="heatTitle">Historial de inundaciones</h2>
+        <button
+          type="button"
+          id="closeHeat"
+          class="btn-close"
+          aria-label="Cerrar mapa de calor"
+        ></button>
+      </div>
+      <p>
+        Los colores representan la cantidad de reportes pasados por zona. No
+        indican peligro actual ni profundidad del agua.
+      </p>
+      <div class="d-flex gap-2 mb-2">
+        <select id="heatSource" class="form-select" aria-label="Fuente">
+          <option value="community">Ciudadanos archivados</option>
+          <option value="documented">Fuentes documentadas</option>
+        </select>
+        <select id="heatDays" class="form-select" aria-label="Periodo">
+          <option value="1">24 horas</option>
+          <option value="7">7 días</option>
+          <option value="30" selected>30 días</option>
+          <option value="365">1 año</option>
+          <option value="730">2 años</option>
+        </select>
+      </div>
+      <div id="heatMap"></div>
+      <div class="heatScale">Menos <span></span> Más</div>
+      <p id="heatMessage" role="status"></p>
+    </dialog>
+    <dialog id="dialog">
+      <form id="form">
+        <div class="d-flex justify-content-between">
+          <h2>Nuevo reporte</h2>
+          <button
+            type="button"
+            class="btn-close"
+            id="cancel"
+            aria-label="Cerrar"
+          ></button>
+        </div>
+        <p id="coords"></p>
+        <label
+          >¿Qué ocurre?<select
+            class="form-select"
+            required
+            name="kind"
+            id="kind"
+          >
+            <option value="">Selecciona una categoría</option>
+          </select></label
+        >
+        <label
+          >Detalles opcionales<textarea
+            class="form-control"
+            rows="3"
+            name="description"
+            maxlength="280"
+            placeholder="Describe la situación sin incluir datos personales"
+          ></textarea>
+        </label>
+        <label id="upload"
+          >Foto opcional · JPEG, PNG o WebP · hasta 5 MB<input
+            class="form-control"
+            id="photo"
+            type="file"
+            name="photo"
+            accept="image/jpeg,image/png,image/webp"
+        /></label>
+        <p id="privacy">
+          Evita rostros, matrículas y domicilios. El reporte será público.
+        </p>
+        <p id="lifetime"></p>
+        <label id="reminderOption" hidden
+          ><input type="checkbox" id="reminder" /> Vincular este reporte a mis
+          notificaciones para recibir un recordatorio de actualización.</label
+        >
+        <p id="message" role="alert"></p>
+        <button type="submit" class="btn btn-primary w-100">
+          Publicar reporte
+        </button>
+      </form>
+    </dialog>
+    <dialog id="alerts" aria-labelledby="alertTitle">
+      <form method="dialog" class="d-flex justify-content-end">
+        <button class="btn-close" aria-label="Cerrar"></button>
+      </form>
+      <i class="bi bi-bell-fill fs-2"></i>
+      <h2 id="alertTitle">Alertas de inundación</h2>
+      <p>
+        Recibe un aviso cuando se publique una inundación grave en Guayaquil,
+        incluso con el mapa cerrado. Son reportes ciudadanos sin verificar.
+      </p>
+      <p id="pushStatus" role="status"></p>
+      <button id="subscribe" class="btn btn-primary w-100" disabled>
+        Activar notificaciones
+      </button>
+    </dialog>
+    <script src="vendor/leaflet.js"></script>
+    <script src="vendor/leaflet.markercluster.js"></script>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+    <script src="search.js"></script>
+    <script src="history.js"></script>
+    <script src="heat.js"></script>
+    <script src="live.js"></script>
+  </body>
+</html>

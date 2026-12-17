@@ -1,0 +1,26 @@
+{
+    "name": "guayaquil-alerta-api",
+    "version": "1.0.0",
+    "type": "module",
+    "scripts": {
+        "start": "node server.js",
+        "dev": "node --watch server.js",
+        "test": "node --test security.test.js"
+    },
+    "engines": {
+        "node": ">=22"
+    },
+    "dependencies": {
+        "@supabase/supabase-js": "^2.49.0",
+        "cors": "^2.8.5",
+        "dotenv": "^16.4.0",
+        "express": "^5.1.0",
+        "express-rate-limit": "^7.5.0",
+        "multer": "^2.0.2",
+        "pg": "^8.13.0",
+        "proxy-addr": "^2.0.8",
+        "sharp": "^0.35.6",
+        "web-push": "^3.6.7",
+        "ws": "^8.23.3"
+    }
+}
