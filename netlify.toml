@@ -1,8 +1,10 @@
-﻿[build]
+[build]
   command = "node build.mjs"
   publish = "dist"
+
 [build.environment]
   NODE_VERSION = "22"
+
 [[headers]]
   for = "/*"
   [headers.values]
