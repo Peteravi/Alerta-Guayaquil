@@ -36,7 +36,7 @@ let reports = [],
   pin,
   selected,
   busy = false,
-  truncated = false,
+  visibleLimit = 30,
   request = 0;
 function theme(t) {
   document.body.dataset.bsTheme = t;
@@ -87,17 +87,33 @@ $("all").onclick = () => {
   Object.keys(states).forEach((k) => active.add(k));
   render();
 };
-function choose(p) {
+function choose(p, fromGps = false) {
+  if (!fromGps) {
+    stopGps();
+    $("gpsMessage").textContent = "";
+  }
   if (!bounds.contains(p)) {
     selected = null;
     pin?.remove();
     $("hint").textContent = "Punto fuera de la zona habilitada";
     return false;
   }
+  if (fromGps && selected && pin) pin.setLatLng(p);
+  else if (fromGps)
+    pin = L.circleMarker(p, {
+      radius: 8,
+      color: "white",
+      weight: 3,
+      fillColor: "#175bc0",
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(map);
+  else {
+    pin?.remove();
+    pin = L.marker(p).addTo(map);
+  }
   selected = p;
-  pin?.remove();
-  pin = L.marker(p).addTo(map);
-  $("hint").textContent = "Punto elegido · Pulsa Crear reporte";
+  if (!fromGps) $("hint").textContent = "Punto elegido · Pulsa Crear reporte";
   return true;
 }
 map.on("click", (e) => choose(e.latlng));
@@ -110,26 +126,139 @@ function openForm() {
     $("hint").textContent = "Primero toca el mapa o usa el botón de ubicación";
     return;
   }
+  if (gpsSession && gpsSession.accuracy > 100) {
+    $("gpsMessage").textContent =
+      "Precisión baja. Toca el lugar exacto en el mapa antes de reportar.";
+    return;
+  }
+  stopGps();
   $("coords").textContent =
     selected.lat.toFixed(5) + ", " + selected.lng.toFixed(5);
   $("message").textContent = "";
+  delete $("form").dataset.submission;
   $("dialog").showModal();
 }
 $("report").onclick = openForm;
 $("cancel").onclick = () => $("dialog").close();
+let gpsSession = null;
+function stopGps() {
+  const session = gpsSession;
+  if (!session) return;
+  gpsSession = null;
+  navigator.geolocation.clearWatch(session.id);
+  session.circle?.remove();
+  $("gpsMessage").textContent = "";
+  $("recenter").hidden = true;
+  $("gps").setAttribute("aria-pressed", "false");
+  $("gps").title = "Mi ubicación";
+  $("gps").setAttribute("aria-label", "Mi ubicación");
+  if (session.accuracy > 100) {
+    selected = null;
+    pin?.remove();
+  }
+  $("hint").textContent = selected
+    ? "Punto fijo · Pulsa Crear reporte"
+    : "Toca el mapa para elegir un punto";
+}
+window.addEventListener("pagehide", stopGps);
+map.on("dragstart", () => {
+  if (gpsSession) gpsSession.follow = false;
+});
+$("recenter").onclick = () => {
+  if (!gpsSession || !selected) return;
+  gpsSession.follow = true;
+  map.setView(selected, 16);
+};
 $("gps").onclick = () => {
-  const fail = () =>
-    ($("hint").textContent =
-      "GPS no disponible. Selecciona un punto en el mapa.");
-  if (!navigator.geolocation) return fail();
-  navigator.geolocation.getCurrentPosition(
-    (p) => {
-      const loc = L.latLng(p.coords.latitude, p.coords.longitude);
-      if (choose(loc)) map.setView(loc, 16);
-    },
-    fail,
-    { timeout: 10000, enableHighAccuracy: true },
-  );
+  if (gpsSession) return stopGps();
+  const status = $("gpsMessage");
+  if (!window.isSecureContext) {
+    status.textContent = "Abre la página por HTTPS para usar tu ubicación.";
+    return;
+  }
+  const geo = navigator.geolocation;
+  if (!geo?.watchPosition) {
+    status.textContent =
+      "Este navegador no ofrece ubicación. Prueba con otro navegador.";
+    return;
+  }
+  selected = null;
+  pin?.remove();
+  $("hint").textContent = "";
+  status.textContent = "Buscando tu ubicación…";
+  $("gps").setAttribute("aria-pressed", "true");
+  $("gps").title = "Detener seguimiento";
+  $("gps").setAttribute("aria-label", "Detener seguimiento");
+  const session = (gpsSession = { follow: true });
+  function update({ coords }, approximate = false) {
+    if (gpsSession !== session || (approximate && selected)) return;
+    const loc = L.latLng(coords.latitude, coords.longitude);
+    const first = !selected;
+    if (!bounds.contains(loc)) {
+      clearPosition();
+      status.textContent = "Tu ubicación está fuera de la zona habilitada.";
+      return;
+    }
+    choose(loc, true);
+    session.accuracy = coords.accuracy;
+    if (!session.circle)
+      session.circle = L.circle(loc, {
+        color: "#175bc0",
+        fillOpacity: 0.12,
+        weight: 1,
+        interactive: false,
+      })
+        .addTo(map)
+        .bringToBack();
+    session.circle.setLatLng(loc).setRadius(coords.accuracy);
+    $("recenter").hidden = false;
+    if (session.follow) first ? map.setView(loc, 16) : map.panTo(loc);
+    status.textContent =
+      (approximate ? "Ubicación aproximada" : "Ubicación en vivo") +
+      " · ±" +
+      Math.ceil(coords.accuracy) +
+      " m" +
+      (coords.accuracy > 100 ? " · Toca el punto exacto para reportar" : "");
+  }
+  function clearPosition() {
+    selected = null;
+    pin?.remove();
+    session.circle?.remove();
+    session.circle = null;
+    $("recenter").hidden = true;
+  }
+  function failed({ code }) {
+    if (gpsSession !== session) return;
+    clearPosition();
+    if (code === 1) {
+      stopGps();
+      status.textContent =
+        "Permite la ubicación en el navegador y el dispositivo. Luego pulsa Mi ubicación.";
+      return;
+    }
+    status.textContent =
+      code === 3
+        ? "La ubicación tarda en llegar. Seguimos buscando…"
+        : "Activa la ubicación del dispositivo. Seguimos buscando…";
+    if (!session.pending && geo.getCurrentPosition) {
+      session.pending = true;
+      geo.getCurrentPosition(
+        (p) => {
+          session.pending = false;
+          update(p, true);
+        },
+        () => {
+          session.pending = false;
+        },
+        { enableHighAccuracy: false, maximumAge: 0, timeout: 12000 },
+      );
+    }
+  }
+  session.id = geo.watchPosition(update, failed, {
+    enableHighAccuracy: true,
+    maximumAge: 0,
+    timeout: 20000,
+  });
 };
 const review = { red: 60, yellow: 30, green: 15, blue: 15, purple: 30 },
   duration = { red: 180, yellow: 120, green: 45, blue: 60, purple: 120 };
@@ -184,6 +313,22 @@ function ownNotices() {
   }
 }
 let feedbackDevice;
+function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(
+    "",
+  );
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join("-");
+}
 function deviceId() {
   if (feedbackDevice) return feedbackDevice;
   const valid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -191,7 +336,7 @@ function deviceId() {
     const saved = localStorage.getItem("alertDevice");
     if (valid.test(saved)) return (feedbackDevice = saved);
   } catch {}
-  feedbackDevice = crypto.randomUUID();
+  feedbackDevice = newId();
   try {
     localStorage.setItem("alertDevice", feedbackDevice);
   } catch {}
@@ -334,7 +479,7 @@ function render() {
       markers.delete(id);
     }
   $("feed").replaceChildren();
-  $("total").textContent = visible.length + (truncated ? "+" : "");
+  $("total").textContent = String(visible.length);
   visible.forEach((r, i) => {
     const current = markers.get(r.id);
     if (current?.isPopupOpen()) {
@@ -370,7 +515,7 @@ function render() {
       );
       el.classList.toggle("disputed", !!r.clear_votes);
     }
-    if (i >= 30) return;
+    if (i >= visibleLimit) return;
     const item = row(r.kind);
     item.lastChild.append(
       node(
@@ -389,6 +534,14 @@ function render() {
     };
     $("feed").append(item);
   });
+  if (visible.length > visibleLimit) {
+    const more = node("button", "Mostrar más reportes", "btn");
+    more.onclick = () => {
+      visibleLimit += 30;
+      render();
+    };
+    $("feed").append(more);
+  }
   if (!visible.length)
     $("feed").textContent = reports.length
       ? "Sin coincidencias con estos filtros."
@@ -409,31 +562,47 @@ async function refresh() {
     );
     if (!res.ok) throw Error();
     const rows = await res.json();
-    if (n !== request) return;
-    if ($("hint").textContent.startsWith("Sin conexión"))
-      $("hint").textContent = selected
-        ? "Punto elegido · Pulsa Crear reporte"
-        : "Toca el mapa para elegir un punto";
+    if (n !== request || !navigator.onLine) return;
+    let nextReports;
     if (res.headers.get("X-Map-Delta") === "1") {
       const byId = new Map(reports.map((r) => [r.id, r]));
       for (const id of rows.remove) byId.delete(id);
       for (const r of rows.upsert) byId.set(r.id, r);
-      reports = [...byId.values()].sort(
+      nextReports = [...byId.values()].sort(
         (a, b) =>
           b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id),
       );
-    } else reports = rows;
-    mapVersion = res.headers.get("X-Map-Version") || "";
-    truncated = res.headers.get("X-Truncated") === "true";
+    } else nextReports = rows;
+    let more = res.headers.get("X-Truncated") === "true";
+    const paginated = more;
+    while (more) {
+      const cursor = nextReports.at(-1)?.id;
+      if (!cursor) throw Error();
+      const page = await fetch(
+        api + "/api/reports?before=" + encodeURIComponent(cursor),
+        { signal: AbortSignal.timeout(10000) },
+      );
+      if (!page.ok) throw Error();
+      const extra = await page.json();
+      if (n !== request) return;
+      if (!navigator.onLine) return;
+      if (!extra.length) break;
+      if (extra.at(-1).id === cursor) throw Error();
+      nextReports.push(...extra);
+      more = page.headers.get("X-Truncated") === "true";
+    }
+    reports = nextReports;
+    mapVersion = paginated ? "" : res.headers.get("X-Map-Version") || "";
     render();
     if (res.headers.get("X-Map-Stale") === "1") {
       $("status").className = "";
       $("status").textContent =
         "Últimos datos disponibles · Actualización pendiente";
-      $("hint").textContent =
+      $("networkMessage").textContent =
         "Sin conexión actualizada · Los datos pueden tener hasta 30 s de retraso";
       return;
     }
+    $("networkMessage").textContent = "";
     if (targetReport) {
       const m = markers.get(targetReport);
       targetReport = null;
@@ -443,9 +612,7 @@ async function refresh() {
     }
     $("status").className = "online";
     $("status").textContent =
-      (truncated ? "Últimos 1.000" : "Actualizado") +
-      " · " +
-      new Date().toLocaleTimeString("es-EC");
+      "Actualizado · " + new Date().toLocaleTimeString("es-EC");
   } catch {
     if (n !== request) return;
     $("status").className = "";
@@ -454,7 +621,8 @@ async function refresh() {
     render();
     if (!reports.length)
       $("feed").textContent = "No se pudieron cargar los reportes.";
-    $("hint").textContent = "Sin conexión · El mapa puede estar desactualizado";
+    $("networkMessage").textContent =
+      "Sin conexión · El mapa puede estar desactualizado";
   }
 }
 $("kind").onchange = () => {
@@ -479,10 +647,15 @@ $("kind").onchange = () => {
 $("dialog").oncancel = (e) => {
   if (busy) e.preventDefault();
 };
+let publicationTimer;
 $("form").onsubmit = async (e) => {
   e.preventDefault();
   if (busy || !selected) return;
   const data = new FormData(e.target);
+  if (["blue", "purple"].includes(data.get("kind"))) {
+    e.target.dataset.submission ||= newId();
+    data.set("submission", e.target.dataset.submission);
+  }
   if (data.get("photo")?.size > 5242880)
     return ($("message").textContent = "La foto supera los 5 MB");
   if (!data.get("photo")?.size) data.delete("photo");
@@ -528,7 +701,12 @@ $("form").onsubmit = async (e) => {
     $("dialog").close();
     pin.remove();
     selected = null;
-    $("hint").textContent = saved.reminder
+    $("hint").textContent = "";
+    clearTimeout(publicationTimer);
+    publicationTimer = setTimeout(() => {
+      $("published").textContent = "";
+    }, 7000);
+    $("published").textContent = saved.reminder
       ? "Publicado · Recordatorio programado"
       : data.has("reminder")
         ? "Publicado sin recordatorio. Revisa la campana."

@@ -21,11 +21,20 @@
     );
   }
   let pending = false;
+  let socket, reconnectTimer;
   function connect() {
+    if (
+      !("WebSocket" in window) ||
+      !navigator.onLine ||
+      (socket && socket.readyState < 2)
+    )
+      return;
+    clearTimeout(reconnectTimer);
     const u = new URL(api + "/live", location.href);
     u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(u);
+    const ws = (socket = new WebSocket(u));
     ws.onopen = () => {
+      if (socket !== ws) return;
       connected = true;
       retry = 1000;
       badge.textContent = "En vivo";
@@ -39,13 +48,37 @@
       }
     };
     ws.onclose = () => {
+      if (socket !== ws) return;
       connected = false;
       badge.classList.remove("active");
       badge.textContent = "Reconectando";
-      setTimeout(connect, retry + Math.random() * 500);
+      reconnectTimer = setTimeout(connect, retry + Math.random() * 500);
       retry = Math.min(30000, retry * 2);
     };
   }
+  window.addEventListener("offline", () => {
+    clearTimeout(reconnectTimer);
+    connected = false;
+    badge.classList.remove("active");
+    badge.textContent = "Sin conexión";
+    socket?.close();
+    socket = null;
+    $("networkMessage").textContent =
+      "Sin conexión · El mapa puede estar desactualizado";
+    $("status").className = "";
+    $("status").textContent = "Sin conexión";
+  });
+  window.addEventListener("online", () => {
+    retry = 1000;
+    connect();
+    refresh();
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) {
+      connect();
+      refresh();
+    }
+  });
   if ("WebSocket" in window) connect();
   else badge.textContent = "Modo periódico";
   setInterval(() => {

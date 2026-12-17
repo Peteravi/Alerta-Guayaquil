@@ -128,88 +128,100 @@ export function installLive(server, app, pool, origins) {
       );
     res.sendStatus(204);
   });
-  async function notify(id) {
-    const payload = JSON.stringify({ id });
-    let last = 0;
-    while (true) {
-      const { rows } = await pool.query(
-        "SELECT id,endpoint,auth,p256dh FROM public.push_subscriptions WHERE id>$1 ORDER BY id LIMIT 10",
-        [last],
-      );
-      if (!rows.length) break;
-      await Promise.all(
-        rows.map(async ({ endpoint, auth, p256dh }) => {
-          if (!validSubscription({ endpoint, keys: { auth, p256dh } })) return;
-          try {
-            await webpush.sendNotification(
-              { endpoint, keys: { auth, p256dh } },
-              payload,
-              { TTL: 600, timeout: 8000 },
-            );
-          } catch (e) {
-            if ([404, 410].includes(e.statusCode))
-              await pool.query(
-                "DELETE FROM public.push_subscriptions WHERE endpoint=$1 AND auth=$2",
-                [endpoint, auth],
-              );
-            else console.warn("Push", e.statusCode || e.code);
-          }
-        }),
-      );
-      last = rows.at(-1).id;
-    }
-  }
   let broadcast,
-    sending = false,
-    pending,
-    closed = false;
-  async function deliver(id) {
-    if (sending) {
-      pending = id;
-      return;
-    }
-    sending = true;
+    closed = false,
+    draining = false,
+    requested = false;
+  async function sendJob(job) {
+    const {
+      report_id: id,
+      subscriber_id,
+      reminder,
+      attempts,
+      endpoint,
+      auth,
+      p256dh,
+    } = job;
+    const key = [id, subscriber_id, reminder, attempts];
+    const sub = { endpoint, keys: { auth, p256dh } };
     try {
-      await notify(id);
+      if (validSubscription(sub))
+        await webpush.sendNotification(
+          sub,
+          JSON.stringify(reminder ? { id, reminder: true } : { id }),
+          { TTL: reminder ? 300 : 600, timeout: 8000 },
+        );
     } catch (e) {
-      console.error("Push", e.code);
-    } finally {
-      sending = false;
-      if (pending && !closed) {
-        const newest = pending;
-        pending = null;
-        void deliver(newest);
+      if ([404, 410].includes(e.statusCode)) {
+        await pool.query(
+          "DELETE FROM public.push_subscriptions WHERE id=$1 AND auth=$2",
+          [subscriber_id, auth],
+        );
+        return;
+      }
+      console.warn("Fallo push", e.statusCode || e.code, attempts);
+      if (attempts < 5) {
+        await pool.query(
+          "UPDATE public.push_jobs SET available_at=now()+$5::int*interval '1 second' WHERE report_id=$1 AND subscriber_id=$2 AND reminder=$3 AND attempts=$4",
+          [...key, 15 * 2 ** (attempts - 1)],
+        );
+        return;
       }
     }
+    await pool.query(
+      "DELETE FROM public.push_jobs WHERE report_id=$1 AND subscriber_id=$2 AND reminder=$3 AND attempts=$4",
+      key,
+    );
   }
+  async function drain() {
+    if (!enabled || closed) return;
+    if (draining) {
+      requested = true;
+      return;
+    }
+    draining = true;
+    try {
+      while (!closed) {
+        requested = false;
+        const { rows } = await pool.query(`WITH due AS (
+          SELECT j.report_id,j.subscriber_id,j.reminder FROM public.push_jobs j JOIN public.reports r ON r.id=j.report_id
+          WHERE j.available_at<=now() AND r.expires_at>now() AND r.outcome IS NULL
+          ORDER BY j.available_at LIMIT 10 FOR UPDATE OF j SKIP LOCKED
+        ), claimed AS (
+          UPDATE public.push_jobs j SET attempts=attempts+1,available_at=now()+interval '60 seconds'
+          FROM due d WHERE (j.report_id,j.subscriber_id,j.reminder)=(d.report_id,d.subscriber_id,d.reminder) RETURNING j.*
+        ) SELECT c.*,s.endpoint,s.auth,s.p256dh FROM claimed c JOIN public.push_subscriptions s ON s.id=c.subscriber_id`);
+        if (!rows.length && !requested) break;
+        await Promise.all(rows.map(sendJob));
+      }
+    } finally {
+      draining = false;
+    }
+  }
+  const retryTimer = setInterval(
+    () => drain().catch((e) => console.error("Cola push", e.code)),
+    15000,
+  );
+  retryTimer.unref();
   function flush() {
     broadcast = null;
     for (const ws of sockets.clients)
       if (ws.readyState === 1 && ws.bufferedAmount === 0) ws.send("refresh");
   }
   return {
+    enabled,
     async reminders() {
       if (!enabled || closed) return;
-      const { rows } =
-        await pool.query(`WITH due AS (SELECT id,reminder_id FROM public.reports WHERE reminder_id IS NOT NULL AND remind_at<=now() AND expires_at>now() AND outcome IS NULL ORDER BY remind_at LIMIT 50 FOR UPDATE SKIP LOCKED),
- claimed AS (UPDATE public.reports r SET reminder_id=NULL FROM due WHERE r.id=due.id RETURNING r.id,due.reminder_id)
- SELECT c.id,s.endpoint,s.auth,s.p256dh FROM claimed c JOIN public.push_subscriptions s ON c.reminder_id=s.id`);
-      for (let i = 0; i < rows.length; i += 5)
-        await Promise.all(
-          rows.slice(i, i + 5).map(async ({ id, endpoint, auth, p256dh }) => {
-            const sub = { endpoint, keys: { auth, p256dh } };
-            if (!validSubscription(sub)) return;
-            try {
-              await webpush.sendNotification(
-                sub,
-                JSON.stringify({ id, reminder: true }),
-                { TTL: 300, timeout: 8000 },
-              );
-            } catch (e) {
-              console.warn("Recordatorio", e.statusCode || e.code);
-            }
-          }),
-        );
+      await pool.query(`WITH due AS (
+        SELECT id,reminder_id FROM public.reports WHERE reminder_id IS NOT NULL AND remind_at<=now() AND expires_at>now() AND outcome IS NULL
+        ORDER BY remind_at LIMIT 50 FOR UPDATE SKIP LOCKED
+      ), claimed AS (
+        UPDATE public.reports r SET reminder_id=NULL FROM due WHERE r.id=due.id RETURNING r.id,due.reminder_id
+      ) INSERT INTO public.push_jobs(report_id,subscriber_id,reminder) SELECT id,reminder_id,true FROM claimed ON CONFLICT DO NOTHING`);
+      await pool.query(
+        "DELETE FROM public.push_jobs j USING public.reports r WHERE r.id=j.report_id AND (r.outcome IS NOT NULL OR r.expires_at<=now())",
+      );
+      await drain();
     },
     get count() {
       return sockets.clients.size;
@@ -217,10 +229,12 @@ export function installLive(server, app, pool, origins) {
     changed(kind, id) {
       if (closed) return;
       if (!broadcast) broadcast = setTimeout(flush, 800);
-      if (enabled && kind === "red") void deliver(id);
+      if (enabled && kind === "red")
+        void drain().catch((e) => console.error("Cola push", e.code));
     },
     close() {
       closed = true;
+      clearInterval(retryTimer);
       clearTimeout(broadcast);
       clearInterval(heartbeat);
       for (const ws of sockets.clients) ws.terminate();

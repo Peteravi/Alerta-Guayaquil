@@ -270,6 +270,10 @@ footer {
   text-align: center;
   width: max-content;
 }
+#gps[aria-pressed="true"] {
+  background: #175bc0;
+  color: white;
+}
 #gps {
   right: 12px;
   bottom: 105px;
@@ -689,4 +693,51 @@ header a i {
 }
 .disputed .pin {
   outline: 3px dashed #b45309;
+}
+
+#mapMessages {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 87%;
+  pointer-events: none;
+}
+#mapMessages > div {
+  position: static;
+  transform: none;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 5px;
+  padding: 8px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #06233030;
+  font-size: clamp(12px, 2vw, 14px);
+  font-weight: 600;
+  text-align: center;
+}
+#mapMessages > div:empty {
+  display: none;
+}
+#networkMessage {
+  border-left: 5px solid #bc4324;
+}
+#gpsMessage {
+  border-left: 5px solid #175bc0;
+}
+#published {
+  border-left: 5px solid #09835d;
+}
+#recenter {
+  position: absolute;
+  z-index: 1;
+  right: 70px;
+  bottom: 109px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 3px 12px #06233030;
 }

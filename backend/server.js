@@ -61,7 +61,7 @@ try {
   try {
     if (process.env.AUTO_MIGRATE === "false") {
       await db.query(
-        "SELECT r.archived,f.voted_at,s.endpoint,c.total FROM public.reports r,public.report_feedback f,public.push_subscriptions s,public.flood_cells c LIMIT 0",
+        "SELECT r.submission_hash,j.available_at,r.archived,f.voted_at,s.endpoint,c.total FROM public.push_jobs j,public.reports r,public.report_feedback f,public.push_subscriptions s,public.flood_cells c LIMIT 0",
       );
     } else {
       for (const file of ["init.sql", "flood-history.sql"]) {
@@ -208,13 +208,22 @@ app.post("/api/reports", throttle(8), receive, async (req, res) => {
         throw Object.assign(error, { dependency: true });
       }
     }
-    const row = await save(pool, values, path, req.body.reminder);
+    const row = await save(
+      pool,
+      values,
+      path,
+      req.body.reminder,
+      req.body.submission,
+      live.enabled,
+    );
     if (!row) {
       if (path) await removePhoto(path);
       return fail(
         res,
         409,
-        "Ya hay un reporte similar en este punto. Puedes confirmarlo en el mapa.",
+        req.body.submission
+          ? "Este aviso ya fue recibido. Revisa el mapa."
+          : "Ya hay un reporte similar en este punto. Puedes confirmarlo en el mapa.",
       );
     }
     path = null;

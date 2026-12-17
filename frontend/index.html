@@ -101,7 +101,20 @@
         <button class="btn" id="mapSearch" aria-label="Buscar dirección">
           <i class="bi bi-search"></i>
         </button>
-        <div id="hint" role="status">Toca el mapa para elegir un punto</div>
+        <div id="mapMessages">
+          <div id="networkMessage" role="status"></div>
+          <div id="gpsMessage" role="status"></div>
+          <div id="hint" role="status">Toca el mapa para elegir un punto</div>
+          <div id="published" role="status"></div>
+        </div>
+        <button
+          class="btn"
+          id="recenter"
+          hidden
+          aria-label="Centrar mi ubicación"
+        >
+          Centrar
+        </button>
         <button
           class="btn"
           id="gps"

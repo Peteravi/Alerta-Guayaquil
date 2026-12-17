@@ -79,4 +79,18 @@ ALTER TABLE public.report_totals ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.flood_cells,public.report_totals FROM PUBLIC,anon,authenticated;
 ALTER TABLE public.reports ADD COLUMN IF NOT EXISTS archived boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS reports_archive_idx ON public.reports(expires_at) WHERE NOT archived;
+ALTER TABLE public.reports ADD COLUMN IF NOT EXISTS submission_hash text;
+CREATE UNIQUE INDEX IF NOT EXISTS reports_submission_idx ON public.reports(submission_hash) WHERE submission_hash IS NOT NULL;
+CREATE TABLE IF NOT EXISTS public.push_jobs (
+ report_id uuid REFERENCES public.reports(id) ON DELETE CASCADE,
+ subscriber_id bigint REFERENCES public.push_subscriptions(id) ON DELETE CASCADE,
+ reminder boolean NOT NULL,
+ attempts integer NOT NULL DEFAULT 0,
+ available_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(report_id,subscriber_id,reminder)
+);
+CREATE INDEX IF NOT EXISTS push_due_idx ON public.push_jobs(available_at);
+ALTER TABLE public.push_jobs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.push_jobs FROM PUBLIC,anon,authenticated;
+CREATE INDEX IF NOT EXISTS reports_pages_idx ON public.reports(created_at DESC,id DESC) WHERE outcome IS NULL;
 COMMIT;
