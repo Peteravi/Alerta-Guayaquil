@@ -180,7 +180,7 @@ app.get(
   },
 );
 app.post("/api/reports", throttle(8), receive, async (req, res) => {
-  const values = parseReport(req.body);
+  const values = parseReport(req.body, Boolean(req.file));
   if (!values)
     return fail(res, 400, "Reporte inválido o fuera de la zona habilitada.");
   if (req.file && ["blue", "purple"].includes(values[0]))

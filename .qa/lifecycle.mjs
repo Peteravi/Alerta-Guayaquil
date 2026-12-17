@@ -42,6 +42,8 @@ const insert = async (kind, path = null) =>
     await save(
       pool,
       parseReport({
+        terms: "2026-12-17",
+        consent: "2026-12-17",
         kind,
         description: "dato privado",
         latitude: -2.1654,

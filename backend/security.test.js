@@ -4,7 +4,20 @@ import sharp from "sharp";
 import { parseReport, save } from "./reports.js";
 import { allowedOrigin } from "./security.js";
 import { convert } from "./photos.js";
-const data = { kind: "blue", latitude: -2.15678, longitude: -79.95678 };
+const data = {
+  terms: "2026-12-17",
+  consent: "2026-12-17",
+  kind: "blue",
+  latitude: -2.15678,
+  longitude: -79.95678,
+};
+test("Exige la versión vigente y permiso específico para fotos", () => {
+  assert.equal(parseReport({ ...data, terms: undefined }), null);
+  assert.equal(parseReport({ ...data, consent: true }), null);
+  const report = { ...data, kind: "green" };
+  assert.equal(parseReport(report, true), null);
+  assert.ok(parseReport({ ...report, photoConsent: data.consent }, true));
+});
 test("Coordenadas, privacidad, tipos y longitud", () => {
   assert.deepEqual(parseReport({ ...data, description: "  Ayuda  " }), [
     "blue",

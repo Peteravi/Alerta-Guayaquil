@@ -71,6 +71,8 @@ async function batch(count, parallel, write = false, offset = 0) {
           opts.method = "POST";
           headers["content-type"] = "application/json";
           opts.body = JSON.stringify({
+            terms: "2026-12-17",
+            consent: "2026-12-17",
             kind: "yellow",
             latitude: -2.35 + (offset + i) * 0.001,
             longitude: -79.95,

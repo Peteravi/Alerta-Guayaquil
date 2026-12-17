@@ -97,7 +97,13 @@ const send = (body) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-const data = { kind: "blue", latitude: -2.14567, longitude: -79.94678 };
+const data = {
+  terms: "2026-12-17",
+  consent: "2026-12-17",
+  kind: "blue",
+  latitude: -2.14567,
+  longitude: -79.94678,
+};
 const bad = async (response, status) => {
   assert.equal(response.status, status);
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
@@ -122,7 +128,12 @@ await bad(
 await bad(await fetch(url + "/invalid/photo"), 400);
 await bad(await fetch(url + "/invalid"), 404);
 const form = new FormData();
-for (const [k, v] of Object.entries({ ...data, kind: "green" })) form.set(k, v);
+for (const [k, v] of Object.entries({
+  ...data,
+  photoConsent: "2026-12-17",
+  kind: "green",
+}))
+  form.set(k, v);
 form.set("photo", new Blob(["datos"], { type: "image/png" }), "foto.png");
 await bad(await fetch(url, { method: "POST", body: form }), 400);
 pg.Pool.prototype.query = async () => {
@@ -190,7 +201,23 @@ try {
   await page.click("#map", { position: { x: 310, y: 305 } });
   await page.click("#report");
   await page.selectOption("#kind", "red");
-  await page.click("[type=submit]");
+  assert.equal(
+    await page.locator("#form").evaluate((f) => f.checkValidity()),
+    false,
+  );
+  await page.click("#form [data-legal=policy]");
+  await page.waitForSelector("#legal #policy");
+  await page.click("#legal .btn-close");
+  await page.setInputFiles("#photo", {
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("test"),
+  });
+  await page.waitForSelector("#photoPermission");
+  await page.setInputFiles("#photo", []);
+  await page.check("[name=terms]");
+  await page.check("[name=consent]");
+  await page.click("#form [type=submit]");
   await page.waitForSelector("#feed button:nth-child(2)");
   assert.equal(calls.length, 1);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));

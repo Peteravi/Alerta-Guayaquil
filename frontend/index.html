@@ -31,6 +31,16 @@
         ><i class="bi bi-telephone-fill"></i> <span>Emergencias</span> 911</a
       >
     </header>
+    <nav class="notice" aria-label="Información legal">
+      <strong
+        >Prototipo ciudadano independiente. No sustituye al ECU 911.</strong
+      >
+      <span>En emergencias, llama al <a href="tel:911">911</a>.</span>
+      <span
+        ><button data-legal="policy">Privacidad</button> ·
+        <button data-legal="terms">Términos de uso</button></span
+      >
+    </nav>
     <main>
       <aside id="panel">
         <div class="intro">
@@ -210,6 +220,38 @@
           ><input type="checkbox" id="reminder" /> Vincular este reporte a mis
           notificaciones para recibir un recordatorio de actualización.</label
         >
+        <div class="permissions">
+          <button type="button" data-legal="policy">
+            Política de privacidad
+          </button>
+          ·
+          <button type="button" data-legal="terms">Términos de uso</button>
+          <label
+            ><input required type="checkbox" name="terms" value="2026-12-17" />
+            Acepto los términos de uso.</label
+          >
+          <label
+            ><input
+              required
+              type="checkbox"
+              name="consent"
+              value="2026-12-17"
+            />
+            Autorizo el tratamiento y la publicación del punto, categoría y
+            descripción para informar a la comunidad. Puedo retirar mi
+            consentimiento según la política.</label
+          >
+          <label id="photoPermission" hidden
+            ><input
+              disabled
+              type="checkbox"
+              name="photoConsent"
+              value="2026-12-17"
+            />
+            Autorizo la publicación de esta foto. Tengo derecho a compartirla y
+            he ocultado todo dato que identifique a otras personas.</label
+          >
+        </div>
         <p id="message" role="alert"></p>
         <button type="submit" class="btn btn-primary w-100">
           Publicar reporte
@@ -226,14 +268,124 @@
         Recibe un aviso cuando se publique una inundación grave en Guayaquil,
         incluso con el mapa cerrado. Son reportes ciudadanos sin verificar.
       </p>
+      <p>
+        Al activar, autorizas guardar el destino y las claves de tu suscripción
+        para enviarte avisos. Puedes desactivarlos aquí.
+        <button data-legal="policy">Privacidad</button>
+      </p>
       <p id="pushStatus" role="status"></p>
       <button id="subscribe" class="btn btn-primary w-100" disabled>
         Activar notificaciones
       </button>
     </dialog>
+    <dialog id="legal" aria-labelledby="legalTitle">
+      <form method="dialog" class="legalHead">
+        <h2 id="legalTitle"></h2>
+        <button class="btn-close" aria-label="Cerrar"></button>
+      </form>
+      <p>Guayaquil Alerta · Versión del 17 de diciembre de 2026</p>
+      <section id="policy">
+        <h3>Responsable y contacto</h3>
+        <p id="controller">
+          Datos del responsable y canal de derechos pendientes de configuración.
+          Usa solo datos ficticios en las pruebas.
+        </p>
+        <h3>Qué usamos y por qué</h3>
+        <p>
+          Conforme a la Ley Orgánica de Protección de Datos Personales de
+          Ecuador (LOPDP), solicitamos tu consentimiento para difundir reportes
+          y fotos, usar el GPS y enviar notificaciones, según lo que elijas.
+          Puedes consultar el mapa sin publicar, activar alertas ni dar acceso
+          al GPS.
+        </p>
+        <p>
+          Recibimos de ti el punto seleccionado, categoría, texto y foto
+          opcionales. Cualquier persona podrá ver y copiar el reporte, incluida
+          la hora. La ubicación puede ser precisa. En avisos de ayuda
+          redondeamos a tres decimales y no aceptamos fotos. El GPS sigue tu
+          posición en el navegador hasta que lo detengas o abras el formulario.
+          Puedes elegir un punto manualmente.
+        </p>
+        <p>
+          Para alertas guardamos el destino y las claves de suscripción. Solo
+          vinculamos un recordatorio si lo solicitas. El navegador conserva
+          preferencias, un identificador aleatorio para reacciones y claves para
+          cerrar tus avisos. Puedes borrar los datos del sitio, pero perderás
+          esas claves.
+        </p>
+        <p>
+          Por interés legítimo en prevenir abusos y mantener el servicio,
+          procesamos la IP para limitar solicitudes y usamos identificadores
+          seudónimos para evitar votos duplicados. Las reacciones pueden
+          modificar la vigencia o visibilidad. Puedes solicitar revisión humana.
+        </p>
+        <h3>Proveedores y transferencias</h3>
+        <p>
+          Netlify y Railway pueden procesar solicitudes y datos de conexión.
+          Supabase aloja reportes y fotos. OpenStreetMap recibe tu IP y las
+          zonas de mapa consultadas. El proveedor de notificaciones de tu
+          navegador interviene si las activas. Estos servicios pueden tratar
+          datos fuera de Ecuador.
+        </p>
+        <h3>Conservación</h3>
+        <p>
+          La vigencia inicial es de 45 a 180 minutos. Tras vencer, la limpieza
+          elimina los avisos de ayuda al archivarlos, las fotos normalmente tras
+          24 horas y los textos y reportes tras 7 días. Los registros
+          descartados pueden conservarse 30 días para moderación. Las
+          estadísticas por zona y hora se conservan hasta dos años. La
+          suscripción se mantiene hasta la baja o detección de caducidad.
+        </p>
+        <h3>Tus derechos</h3>
+        <p>
+          Contacta al responsable indicando fecha, zona y categoría para
+          localizar el reporte. Puedes retirar el consentimiento sin afectar el
+          uso lícito anterior, solicitar acceso, rectificación, actualización,
+          eliminación, oposición, suspensión, portabilidad en formato
+          electrónico y revisión de decisiones automatizadas. No envíes
+          documentos sensibles en el reporte público. También puedes reclamar
+          ante la Superintendencia de Protección de Datos Personales de Ecuador.
+        </p>
+        <p>
+          Para denunciar una foto o un dato ajeno, abre el reporte y pulsa
+          «Denunciar». Para pedir su retiro, usa también el contacto del
+          responsable. El retiro no elimina copias hechas por terceros.
+        </p>
+      </section>
+      <section id="terms">
+        <h3>Uso ciudadano</h3>
+        <p>
+          Este prototipo ciudadano independiente no sustituye al ECU 911 ni
+          despacha ayuda. En una emergencia llama al <a href="tel:911">911</a>.
+          Los reportes pueden ser incorrectos o estar desactualizados. Verifica
+          las indicaciones oficiales y evita exponerte al peligro.
+        </p>
+        <h3>Publicación responsable</h3>
+        <p>
+          Comparte únicamente hechos observados de buena fe. No publiques
+          acusaciones, publicidad, contenido falso, ofensivo o ilegal. No
+          manipules votos ni interfieras con el servicio.
+        </p>
+        <p>
+          No incluyas nombres, teléfonos, documentos, datos de salud, domicilios
+          privados ni personas identificables, especialmente menores o víctimas.
+          Usa solo fotos propias o autorizadas. Recorta o difumina rostros,
+          placas, direcciones y otros identificadores antes de subirlas. Si hay
+          dudas, omite la foto.
+        </p>
+        <p>
+          Conservas tus derechos sobre el contenido y permites su procesamiento
+          y difusión para el mapa y sus avisos durante su vigencia. Podemos
+          moderar o retirar contenido por seguridad, denuncias o incumplimiento.
+          La disponibilidad y la entrega de avisos no están garantizadas.
+        </p>
+        <button data-legal="policy">Consultar la política de privacidad</button>
+      </section>
+    </dialog>
     <script src="vendor/leaflet.js"></script>
     <script src="vendor/leaflet.markercluster.js"></script>
     <script src="config.js"></script>
+    <script src="legal.js"></script>
     <script src="app.js"></script>
     <script src="search.js"></script>
     <script src="history.js"></script>

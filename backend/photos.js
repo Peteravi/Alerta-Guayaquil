@@ -7,10 +7,10 @@ const upload = multer({
   limits: {
     fileSize: max + 1,
     files: 1,
-    fields: 5,
+    fields: 8,
     fieldSize: 2048,
     fieldNameSize: 40,
-    parts: 7,
+    parts: 10,
   },
 }).single("photo");
 let processing = 0;

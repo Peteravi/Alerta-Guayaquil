@@ -38,7 +38,13 @@ const app = express(),
 import { chromium } from "playwright-core";
 import { registerReports } from "../backend/reports.js";
 import { randomUUID } from "node:crypto";
-const help = parseReport({ kind: "blue", latitude: -2.17, longitude: -79.92 });
+const help = parseReport({
+  terms: "2026-12-17",
+  consent: "2026-12-17",
+  kind: "blue",
+  latitude: -2.17,
+  longitude: -79.92,
+});
 const key = randomUUID();
 assert((await save(pool, help, null, auth, key)).id);
 assert.equal(await save(pool, help, null, auth, key), null);
@@ -50,6 +56,8 @@ for (let i = 0; i < 3; i++)
       await save(
         pool,
         parseReport({
+          terms: "2026-12-17",
+          consent: "2026-12-17",
           kind: "red",
           latitude: -2.17 - i * 0.01,
           longitude: -79.9,

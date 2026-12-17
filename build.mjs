@@ -20,5 +20,5 @@ for (const name of await readdir(source)) {
 }
 await writeFile(
   new URL("config.js", output),
-  `window.API_URL = ${JSON.stringify(api.origin)};\n`,
+  `window.API_URL = ${JSON.stringify(api.origin)};\nwindow.PRIVACY_CONTACT = ${JSON.stringify(process.env.PRIVACY_CONTACT || "")};\n`,
 );

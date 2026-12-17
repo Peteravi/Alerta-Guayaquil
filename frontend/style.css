@@ -1,5 +1,8 @@
 ﻿body {
   --paper: #fff;
+  display: grid;
+  height: 100dvh;
+  grid-template-rows: auto auto minmax(0, 1fr);
   --ink: #1d1b3a;
   --sub: #64627e;
   --line: #e5e4ee;
@@ -75,8 +78,9 @@ header a:hover {
 }
 main {
   display: grid;
-  grid-template-columns: 365px 1fr;
-  height: calc(100dvh - 72px);
+  position: relative;
+  min-height: 0;
+  grid-template-columns: 365px minmax(0, 1fr);
 }
 aside {
   padding: 24px;
@@ -304,6 +308,55 @@ dialog {
   background: var(--paper);
   color: var(--ink);
 }
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 6px 10px;
+  background: #fff3ce;
+  color: #412e0b;
+  font-size: 13px;
+  text-align: center;
+}
+.notice a,
+[data-legal] {
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+}
+#legal {
+  width: min(94vw, 680px);
+  max-height: 86dvh;
+  overflow-wrap: anywhere;
+}
+.legalHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+#legal h2 {
+  font-size: 22px;
+}
+#legal h3 {
+  font-size: 17px;
+  color: var(--accent);
+}
+.permissions {
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.permissions label {
+  margin: 10px 0 0;
+  font-weight: 400;
+}
 dialog::backdrop {
   background: #041f2aa8;
 }
@@ -355,7 +408,6 @@ label > * {
   }
   main {
     display: block;
-    height: calc(100dvh - 60px);
   }
   #canvas {
     height: 100%;
@@ -363,7 +415,7 @@ label > * {
   aside {
     display: none;
     position: absolute;
-    inset: 60px 0 0;
+    inset: 0;
     background: var(--paper);
     padding: 20px 20px 110px;
   }

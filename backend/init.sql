@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS public.reports (
  expires_at timestamptz NOT NULL DEFAULT now()+interval '6 hours'
 );
 CREATE INDEX IF NOT EXISTS reports_expiry_idx ON public.reports(expires_at);
+ALTER TABLE public.reports ADD COLUMN IF NOT EXISTS consent_version text;
+ALTER TABLE public.reports ADD COLUMN IF NOT EXISTS photo_consent boolean;
 ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.reports FROM anon, authenticated;
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)

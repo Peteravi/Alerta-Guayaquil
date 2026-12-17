@@ -101,3 +101,9 @@ El botón Mi ubicación requiere HTTPS o localhost y permiso del dispositivo. El
 Las solicitudes y ofertas de ayuda llevan un UUID de envío por formulario. Un reintento con el mismo UUID recibe 409. La ubicación sigue redondeada a tres decimales. Los clientes anteriores sin UUID mantienen la validación de cercanía.
 
 Con las dependencias de backend y .qa instaladas y Chromium disponible para Playwright, ejecuta node .qa/phase1.mjs desde la raíz. La prueba usa PostgreSQL en memoria y simula el GPS y el transporte push.
+
+## Privacidad antes de publicar
+
+Define PRIVACY_CONTACT en la compilaci?n de Netlify con nombre legal, domicilio, tel?fono, correo para ejercer derechos y contacto del delegado si corresponde. Para servir frontend directamente, define window.PRIVACY_CONTACT en frontend/config.js. Sin estos datos se muestra un aviso de pruebas que no bloquea los env?os. Verifica pa?ses, destinatarios, garant?as de transferencias, conservaci?n de registros y respaldos, y documenta la ponderaci?n del inter?s leg?timo con el responsable. Habilita atenci?n de retiros y denuncias antes de recibir datos reales.
+
+Aplica backend/init.sql si AUTO_MIGRATE=false. Despliega interfaz y API juntas. El POST requiere terms y consent con la versi?n 2026-12-17 y photoConsent de esa versi?n solo con foto. Conserva cada texto en el historial y actualiza la versi?n en ambos componentes al modificarlo. La aceptaci?n se guarda con la fecha de creaci?n del reporte hasta su eliminaci?n.

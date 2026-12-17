@@ -4,9 +4,19 @@ import { createHash, randomUUID } from "node:crypto";
 import { fields, throttle, fail } from "./security.js";
 const minutes = { red: 180, yellow: 120, green: 45, blue: 60, purple: 120 };
 export const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-export function parseReport(body = {}) {
+const version = "2026-12-17";
+export function parseReport(body = {}, photo = false) {
+  if (
+    body?.terms !== version ||
+    body?.consent !== version ||
+    body?.photoConsent !== (photo ? version : undefined)
+  )
+    return null;
   if (
     !fields(body, [
+      "terms",
+      "consent",
+      "photoConsent",
       "kind",
       "latitude",
       "longitude",
@@ -105,7 +115,7 @@ export async function save(
       ? randomUUID()
       : null;
     const result = await db.query(
-      "INSERT INTO public.reports(kind,latitude,longitude,description,expires_at,photo_path,reminder_id,remind_at,close_hash,submission_hash) VALUES($1,$2,$3,$4,now()+$5::int*interval '1 minute',$6,(SELECT id FROM public.push_subscriptions WHERE auth=$7 LIMIT 1),now()+$8::int*interval '1 minute',$9,$10) ON CONFLICT (submission_hash) WHERE submission_hash IS NOT NULL DO NOTHING RETURNING id,reminder_id IS NOT NULL AS reminder,expires_at",
+      "INSERT INTO public.reports(kind,latitude,longitude,description,expires_at,photo_path,reminder_id,remind_at,close_hash,submission_hash,consent_version,photo_consent) VALUES($1,$2,$3,$4,now()+$5::int*interval '1 minute',$6,(SELECT id FROM public.push_subscriptions WHERE auth=$7 LIMIT 1),now()+$8::int*interval '1 minute',$9,$10,$11,$12) ON CONFLICT (submission_hash) WHERE submission_hash IS NOT NULL DO NOTHING RETURNING id,reminder_id IS NOT NULL AS reminder,expires_at",
       [
         ...values,
         path,
@@ -115,6 +125,8 @@ export async function save(
           ? createHash("sha256").update(closeToken).digest("hex")
           : null,
         hash,
+        version,
+        Boolean(path),
       ],
     );
     if (!result.rows.length) {

@@ -171,6 +171,12 @@ $("recenter").onclick = () => {
 };
 $("gps").onclick = () => {
   if (gpsSession) return stopGps();
+  if (
+    !confirm(
+      "¿Permites usar tu ubicación para centrar el mapa y elegir un punto? El proveedor del mapa verá la zona consultada. Pulsa de nuevo el botón para detener el GPS. También puedes tocar el mapa sin activar el GPS.",
+    )
+  )
+    return;
   const status = $("gpsMessage");
   if (!window.isSecureContext) {
     status.textContent = "Abre la página por HTTPS para usar tu ubicación.";
@@ -642,7 +648,7 @@ $("kind").onchange = () => {
   $("photo").disabled = help;
   $("privacy").textContent = help
     ? "Se publicará una ubicación aproximada, sin foto. Evita datos personales. Esta app no despacha ayuda. Emergencias: 911."
-    : "Evita rostros, matrículas y domicilios. El reporte será público.";
+    : "El punto exacto y el contenido serán públicos. Omite nombres y teléfonos. Oculta rostros, placas, documentos y domicilios antes de subir una foto. No incluyas menores.";
 };
 $("dialog").oncancel = (e) => {
   if (busy) e.preventDefault();
